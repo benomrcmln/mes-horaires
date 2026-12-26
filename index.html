@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes horaires</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0f1b2d">
+<meta name="claude:search" content="Carnet d’horaires de travail hebdomadaires. On saisit début, fin et pause de chaque jour et l’appli calcule le total et les heures supplémentaires, avec congés et suggestions d’horaires.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f1b2d;--card:#1b2b45;--ink:#f1f5ff;--soft:#aab9d6;--line:#31476b;--bar:#ffc857;--over:#ff8f80;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px 'Space Grotesk',system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1,.big{margin:0}
+h1{font-size:1.5rem}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+nav{display:flex;gap:8px;align-items:center;margin:12px 0}nav b{flex:1;text-align:center}
+#ring{width:200px;height:200px;margin:8px auto 12px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--bg) 85%,transparent 86%),conic-gradient(var(--gauge,#ff9f2e) var(--pct,0%),var(--card) 0)}
+.quick{margin-bottom:8px}.quick button{flex:1;font-weight:700}
+.big{font-size:2.3rem}
+#info{color:var(--soft);margin:4px 0 16px;text-align:center}#info.over{color:var(--over);font-weight:600}
+.day{display:block;width:100%;text-align:left;border:0;border-radius:14px;margin-bottom:8px;padding:14px 16px}
+.row{display:flex;justify-content:space-between;gap:8px}.day small{color:var(--soft)}
+.track{display:block;height:8px;background:var(--bg);margin-top:8px;position:relative}
+.track i{position:absolute;left:0;top:0;bottom:0;background:var(--bar)}
+dialog{color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;width:min(94vw,440px)}
+dialog::backdrop{background:#0008}
+label{display:block;margin:10px 0}label>*{display:block;width:100%;margin-top:4px}
+.sug{display:flex;flex-wrap:wrap;gap:6px}
+.primary{background:var(--bar);color:var(--bg);font-weight:700;flex:1}
+#status{color:var(--soft);font-size:.9rem}
+/* Tout sur un écran */
+html,body{height:100%}
+main{height:100%;display:flex;flex-direction:column;gap:6px;padding:8px 12px;overflow:auto}
+main>h1{display:none}main p{margin:0}nav{margin:0}
+#sum{display:flex;align-items:center;gap:14px}
+#ring{width:104px;height:104px;margin:0;flex:none}.big{font-size:1.25rem}
+#info{margin:0 0 4px;text-align:left}#year{font-size:.85rem;color:var(--soft)}
+.quick{margin:0}#msg{font-size:.85rem}#msg:empty{display:none}
+#days{flex:1;display:flex;flex-direction:column;gap:4px}
+.day{flex:1 0 auto;min-height:44px;margin:0;padding:3px 12px;border-radius:10px;font-size:14px;line-height:1.2}
+.day small{display:block;font-size:12px}
+.track{height:4px;margin-top:3px}
+#status{font-size:.75rem;text-align:center}
+#files{display:flex;gap:8px}#files button{flex:1;min-height:36px;padding:4px;font-size:14px}
+</style></head><body>
+<main>
+<h1>Mes horaires</h1>
+<nav><button id="prev" aria-label="Semaine précédente">‹</button><b id="label"></b><button id="next" aria-label="Semaine suivante">›</button></nav>
+<div id="sum"><div id="ring"><p class="big" id="total"></p></div>
+<div><p id="info"></p><p id="year"></p></div></div>
+<div class="row quick"><button id="in">Début du travail</button><button id="out">Fin du travail</button></div>
+<p id="msg" role="status"></p>
+<div id="days"></div>
+<div id="files"><button id="imp">Importer</button><button id="exp">Sauvegarder</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+<p id="status">Chargement…</p>
+</main>
+<dialog id="dlg">
+<h1 id="title"></h1>
+<label>Journée<select id="type"><option value="w">Travail</option><option value="c">Congé payé</option><option value="r">RTT</option><option value="m">Maladie</option><option value="f">Férié</option><option value="">Repos ou vide</option></select></label>
+<div id="work">
+<label>Début<input type="time" id="s"></label><div class="sug" id="sug-s"></div>
+<label>Fin<input type="time" id="e"></label><div class="sug" id="sug-e"></div>
+<label>Pause (heures)<select id="p"></select></label><div class="sug" id="sug-p"></div>
+</div>
+<p id="err" role="alert"></p>
+<p><button id="clear">Effacer les champs</button></p>
+<div class="row"><button id="cancel">Annuler</button><button class="primary" id="save">Enregistrer</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const CONTRACT=37*60;
+// Prévu : lundi 4 h, mardi à vendredi 8 h 15
+const ABS=i=>i===0?240:i<5?495:0;
+const signed=n=>(n>0?'+':n<0?'−':'±')+fmt(Math.abs(n));
+const NAMES=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const TYPES={c:'Congé payé',r:'RTT',m:'Maladie',f:'Férié'};
+let weeks={}, cur=monday(new Date()), edit=0, ready=false, store=null;
+function monday(d){d=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);d.setDate(d.getDate()-(d.getDay()+6)%7);return d}
+function add(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const mins=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const fmt=n=>{n=Math.round(n);return Math.floor(n/60)+' h '+String(n%60).padStart(2,'0')};
+const span=x=>(mins(x.e)-mins(x.s)+1440)%1440;
+const worked=(x,i)=>!x?0:x.t!=='w'?ABS(i):x.s&&x.e?Math.max(0,span(x)-(x.p||0)):0;
+const color=(h,g)=>{h=Math.round(h);return h<g?'#ff9f2e':h>g?'#ff5c5c':'#4cd97b'};
+const sum=w=>Math.round(Object.entries(w||{}).reduce((a,[i,x])=>a+worked(x,+i),0));
+function render(){
+ const w=weeks[key(cur)]||{}, t=sum(w), diff=t-CONTRACT;
+ const f=d=>d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+ $('label').textContent=f(cur)+' au '+f(add(cur,6));
+ $('total').textContent=fmt(t);
+ $('ring').style.setProperty('--pct',Math.min(100,t/CONTRACT*100)+'%');
+ $('ring').style.setProperty('--gauge',color(t,CONTRACT));
+ $('in').disabled=$('out').disabled=!ready;
+ $('info').className=diff>0?'over':'';
+ $('info').textContent=diff>0?fmt(diff)+' supplémentaires':diff<0?'Encore '+fmt(-diff)+' pour atteindre 37 h':'Contrat de 37 h atteint';
+ $('days').replaceChildren(...NAMES.map((n,i)=>{
+  const x=w[i], b=document.createElement('button');b.className='day';b.disabled=!ready;
+  const what=!x?'Ajouter':x.t==='w'?(x.s||'…')+' à '+(x.e||'…')+', pause '+fmt(x.p||0):TYPES[x.t];
+  b.innerHTML='<span class="row"><b></b><span></span></span><small></small><span class="track"></span>';
+  b.querySelector('b').textContent=n+' '+add(cur,i).getDate();
+  b.querySelector('.row span').textContent=x?(x.t==='w'&&!(x.s&&x.e)?'En cours':fmt(worked(x,i))+' ('+signed(worked(x,i)-ABS(i))+')'):'';
+  b.querySelector('small').textContent=what;
+  if(x){const bar=document.createElement('i'),h=worked(x,i),g=ABS(i);
+   bar.style.width=(g?Math.min(100,h/g*100):h?100:0)+'%';bar.style.background=color(h,g);b.querySelector('.track').append(bar)}
+  b.onclick=()=>open(i);return b}));
+ const y=String(cur.getFullYear());
+ const extra=Object.entries(weeks).filter(([k])=>k.startsWith(y)).reduce((a,[,w])=>a+Math.max(0,sum(w)-CONTRACT),0);
+ $('year').textContent='Heures supplémentaires en '+y+' : '+fmt(extra);
+}
+// Valeurs les plus fréquentes d'un champ ; le lundi est compté à part
+function suggestions(i,f){
+ const count={};
+ Object.values(weeks).forEach(w=>Object.entries(w).forEach(([d,x])=>{
+  if(x.t!=='w'||x[f]==null||x[f]===''||(+d===0)!==(i===0))return;
+  count[x[f]]=(count[x[f]]||0)+1}));
+ return Object.entries(count).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([v])=>v);
+}
+function toggle(){$('work').hidden=$('type').value!=='w'}
+function open(i){
+ edit=i;const x=(weeks[key(cur)]||{})[i];
+ $('title').textContent=NAMES[i];$('err').textContent='';
+ $('type').value=x?x.t:'w';$('s').value=x?.s||'';$('e').value=x?.e||'';setPause(x?.p);
+ ['s','e','p'].forEach(f=>$('sug-'+f).replaceChildren(...suggestions(i,f).map(v=>{
+  const b=document.createElement('button');b.textContent=f==='p'?fmt(+v):v;
+  b.onclick=()=>{f==='p'?setPause(+v):$(f).value=v};return b})));
+ toggle();$('dlg').showModal();
+}
+function setPause(v){
+ const l=[];for(let m=0;m<=180;m+=15)l.push(m);
+ if(v!=null&&!l.includes(v))l.push(v);
+ $('p').replaceChildren(new Option('',''),...l.sort((a,b)=>a-b).map(m=>new Option(fmt(m),m)));
+ $('p').value=v??'';
+}
+$('clear').onclick=()=>{$('s').value='';$('e').value='';setPause();$('err').textContent=''};
+$('type').onchange=toggle;
+$('cancel').onclick=()=>$('dlg').close();
+$('save').onclick=async()=>{
+ let t=$('type').value;
+ if(t==='w'&&!$('s').value&&!$('e').value&&!$('p').value)t='';
+ const x={t};
+ if(t==='w'){x.s=$('s').value;x.e=$('e').value;x.p=Math.max(0,+$('p').value||0);
+  if(!x.s&&!x.e){$('err').textContent='Indiquez au moins l’heure de début ou de fin.';return}
+  if(x.s&&x.e&&x.p>=span(x)){$('err').textContent='La pause doit être plus courte que la journée.';return}}
+ const k=key(cur), w={...weeks[k]};
+ if(t)w[edit]=x;else delete w[edit];
+ weeks[k]=w;$('dlg').close();render();
+ try{await store(k,w);$('status').textContent='Enregistré'}
+ catch{$('status').textContent='Échec de l’enregistrement. Rouvrez le jour et réessayez.'}
+};
+// Pointage rapide : note l'heure actuelle sur le jour en cours
+let pending='';
+async function punch(f){
+ const now=new Date(), i=(now.getDay()+6)%7;
+ cur=monday(now);
+ const k=key(cur), w={...weeks[k]}, x=w[i]||{t:'w'};
+ const time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ const say=m=>{$('msg').textContent=m;render()};
+ if(x.t!=='w')return say('Aujourd’hui est noté en '+TYPES[x.t]+'. Modifiez d’abord le jour.');
+ if(x[f]&&pending!==k+i+f){pending=k+i+f;return say('Déjà noté à '+x[f]+'. Touchez à nouveau pour remplacer.')}
+ pending='';w[i]={...x,[f]:time};weeks[k]=w;
+ say((f==='s'?'Début':'Fin')+' noté à '+time);
+ try{await store(k,w)}catch{say('Échec de l’enregistrement. Réessayez.')}
+}
+$('in').onclick=()=>punch('s');
+$('out').onclick=()=>punch('e');
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+// Lit un export Planningify (minutes depuis minuit) ou une sauvegarde de cette appli
+function merge(data,into){
+ let n=0;
+ const put=(k,i,x)=>{into[k]={...into[k],[i]:x};n++};
+ if(Array.isArray(data.hours))data.hours.forEach(r=>{
+  if(r.arrival1==null&&r.departure1==null)return;
+  const[y,m,d]=r.date.split('-').map(Number), day=new Date(y,m-1,d,12);
+  put(key(monday(day)),(day.getDay()+6)%7,{t:'w',s:r.arrival1==null?'':hm(r.arrival1),e:r.departure1==null?'':hm(r.departure1),p:r.breaks1||0})});
+ else if(data.weeks)Object.entries(data.weeks).forEach(([k,w])=>Object.entries(w).forEach(([i,x])=>put(k,i,x)));
+ return n;
+}
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];if(!f)return;
+ try{
+  const next={...weeks}, n=merge(JSON.parse((await f.text()).replace(/^\uFEFF/,'')),next);
+  if(!n)throw 0;
+  weeks=next;await store();$('msg').textContent=n+' journées importées.';render();
+ }catch{$('msg').textContent='Import impossible : choisissez un export Planningify ou une sauvegarde de cette appli.'}
+ $('file').value='';
+};
+$('exp').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({weeks})],{type:'application/json'}));
+ a.download='mes-horaires-'+key(new Date())+'.json';a.click();
+};
+$('prev').onclick=()=>{cur=add(cur,-7);render()};
+$('next').onclick=()=>{cur=add(cur,7);render()};
+function local(){
+ try{weeks=JSON.parse(localStorage.getItem('horaires'))||{}}catch{}
+ store=async()=>localStorage.setItem('horaires',JSON.stringify(weeks));
+ ready=true;$('status').textContent='Données gardées sur cet appareil uniquement.';render();
+}
+(async()=>{
+ const db=window.claude&&await claude.use('db'), user=db&&await claude.use('user');
+ const id=user&&await user.id();
+ if(!id)return local();
+ const path='data/users/'+id;
+ store=(k,w)=>db.doc(path+'/'+k).set({days:w});
+ db.collection(path).onSnapshot(s=>{
+  if(s.metadata?.fromCache&&!s.docs.length)return;
+  weeks={};s.docs.forEach(d=>weeks[d.id]=d.data().days||{});
+  ready=true;$('status').textContent='Données synchronisées sur votre compte.';render();
+ },()=>{$('status').textContent='Impossible de charger vos horaires. Rouvrez la page.'});
+})().catch(()=>{$('status').textContent='Impossible de charger vos horaires. Rouvrez la page.'});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body></html>
